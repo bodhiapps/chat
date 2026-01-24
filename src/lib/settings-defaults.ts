@@ -10,6 +10,8 @@ export interface GenerationSettings {
   repeat_penalty: number;
   presence_penalty: number;
   frequency_penalty: number;
+  maxToolIterations: number;
+  toolTimeout: number;
 }
 
 // Display/UI preferences
@@ -49,6 +51,8 @@ export const DEFAULT_SETTINGS: Settings = {
     repeat_penalty: 1.0,
     presence_penalty: 0.0,
     frequency_penalty: 0.0,
+    maxToolIterations: 5,
+    toolTimeout: 30000,
   },
   display: {
     disableAutoScroll: false,
@@ -71,4 +75,6 @@ export const VALIDATION_RANGES = {
   repeat_penalty: { min: 0, max: 2, step: 0.05 },
   presence_penalty: { min: -2, max: 2, step: 0.05 },
   frequency_penalty: { min: -2, max: 2, step: 0.05 },
+  maxToolIterations: { min: 1, max: 20, step: 1 },
+  toolTimeout: { min: 5000, max: 120000, step: 1000 },
 } as const;

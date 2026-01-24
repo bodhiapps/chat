@@ -43,4 +43,16 @@ db.version(4).stores({
   userSettings: 'userId, lastModified',
 });
 
+db.version(5)
+  .stores({
+    conversations: 'id, userId, lastModified, pinned, [userId+lastModified]',
+    messages: 'id, convId, createdAt',
+    userSettings: 'userId, lastModified',
+  })
+  .upgrade(async tx => {
+    // Breaking migration: clear all data for tool support
+    await tx.table('messages').clear();
+    await tx.table('conversations').clear();
+  });
+
 export { db };
