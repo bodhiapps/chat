@@ -15,7 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:all": "npm test && npm run test:e2e",
+    "test:all": "npm test && npm run e2e",
     "e2e": "playwright test --headed --reporter=list",
     "e2e:report": "playwright test --headed --reporter=html",
     "e2e:ui": "playwright test --ui",
