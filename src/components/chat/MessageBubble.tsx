@@ -8,6 +8,7 @@ import { ThinkingBlock } from '@/components/markdown/ThinkingBlock';
 import { MessageActions } from './MessageActions';
 import { EditableMessage } from './EditableMessage';
 import { DeleteMessageDialog } from './DeleteMessageDialog';
+import { ToolCallMessage } from './ToolCallMessage';
 import type { ChatMessage } from '@/hooks/useChat';
 
 interface MessageBubbleProps {
@@ -21,6 +22,7 @@ interface MessageBubbleProps {
   onEdit?: (newContent: string) => void;
   onDelete?: () => void;
   onGetCascadeCount?: () => Promise<number>;
+  toolResults?: ChatMessage[];
 }
 
 export function MessageBubble({
@@ -34,6 +36,7 @@ export function MessageBubble({
   onEdit,
   onDelete,
   onGetCascadeCount,
+  toolResults = [],
 }: MessageBubbleProps) {
   const { settings } = useSettingsContext();
   const isUser = message.role === 'user';
@@ -121,6 +124,41 @@ export function MessageBubble({
                   isStreaming={isStreaming && isLastMessage}
                   autoExpand={settings.display.showThoughtInProgress}
                 />
+              )}
+
+              {message.extra?.tool_calls && message.extra.tool_calls.length > 0 && (
+                <div className="space-y-2">
+                  {message.extra.tool_calls.map(toolCall => {
+                    const result = toolResults.find(r => r.tool_call_id === toolCall.id);
+                    let resultContent: string | undefined;
+                    let resultError: string | undefined;
+
+                    if (result) {
+                      try {
+                        const parsed = JSON.parse(result.content);
+                        if (parsed.error) {
+                          resultError = parsed.error;
+                        } else {
+                          resultContent = result.content;
+                        }
+                      } catch {
+                        resultContent = result.content;
+                      }
+                    }
+
+                    const isExecuting = isStreaming && isLastMessage && !result;
+
+                    return (
+                      <ToolCallMessage
+                        key={toolCall.id}
+                        toolCall={toolCall}
+                        result={resultContent}
+                        error={resultError}
+                        isExecuting={isExecuting}
+                      />
+                    );
+                  })}
+                </div>
               )}
 
               {renderAsMarkdown ? (

@@ -1,10 +1,21 @@
 import { Page } from '@playwright/test';
+import { BACKEND_URL } from '../test-utils.js';
 
 export class SetupModalHelper {
   constructor(private page: Page) {}
 
   private get iframeLocator() {
     return this.page.frameLocator('[data-testid="iframe-setup"]');
+  }
+
+  async isSetupModalVisible(): Promise<boolean> {
+    const overlay = this.page.locator('[data-testid="div-setup-overlay"]');
+    try {
+      await overlay.waitFor({ state: 'visible', timeout: 1000 });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async waitForModalVisible(): Promise<void> {
@@ -60,5 +71,9 @@ export class SetupModalHelper {
     await this.waitForSuccessState();
     await this.clickContinueButton();
     await this.waitForModalHidden();
+  }
+
+  async completeSetup(): Promise<void> {
+    await this.completeDirectModeSetup(BACKEND_URL);
   }
 }

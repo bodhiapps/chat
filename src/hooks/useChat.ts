@@ -1,13 +1,20 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useBodhi } from '@bodhiapp/bodhi-js-react';
 import { useSettingsContext } from './useSettingsContext';
+import type { ToolCall, ToolDefinition, ToolsetResponse } from '@/types/tools';
+import { DEFAULT_TOOL_TIMEOUT_MS } from '@/types/tools';
+import { parseToolName } from './useToolsetSelection';
+import { toast } from 'sonner';
 
 export interface ChatMessage {
   id?: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'tool';
   content: string;
+  tool_call_id?: string;
   extra?: {
     reasoning_content?: string;
+    tool_calls?: ToolCall[];
+    tool_execution_state?: Record<string, 'executing' | 'completed' | 'error'>;
   };
   error?: {
     message: string;
@@ -88,7 +95,7 @@ export function useChat() {
   }, [isAuthenticated]);
 
   const sendMessage = useCallback(
-    async (prompt: string) => {
+    async (prompt: string, tools?: ToolDefinition[], toolsets?: ToolsetResponse[]) => {
       if (!selectedModel) {
         setError('Please select a model first');
         return;
@@ -105,51 +112,228 @@ export function useChat() {
       setMessages(prev => [...prev, { role: 'user', content: prompt }]);
       setMessages(prev => [...prev, { role: 'assistant', content: '' }]);
 
+      let iteration = 0;
+      const maxIterations = settings.generation.maxToolIterations || 5;
+
       try {
-        const apiMessages = [
-          ...(settings.general.systemMessage
-            ? [{ role: 'system' as const, content: settings.general.systemMessage }]
-            : []),
-          ...conversationMessages,
-        ];
+        let currentMessages = conversationMessages;
+        let shouldContinue = true;
 
-        const stream = client.chat.completions.create({
-          model: selectedModel,
-          messages: apiMessages,
-          stream: true,
-          temperature: settings.generation.temperature,
-          top_p: settings.generation.top_p,
-          top_k: settings.generation.top_k,
-          min_p: settings.generation.min_p,
-          max_tokens:
-            settings.generation.max_tokens === -1 ? undefined : settings.generation.max_tokens,
-          repeat_penalty: settings.generation.repeat_penalty,
-          presence_penalty: settings.generation.presence_penalty,
-          frequency_penalty: settings.generation.frequency_penalty,
-        });
+        while (shouldContinue && iteration < maxIterations) {
+          iteration++;
 
-        for await (const chunk of stream) {
-          if (abortController.signal.aborted) {
+          const apiMessages = [
+            ...(settings.general.systemMessage
+              ? [{ role: 'system' as const, content: settings.general.systemMessage }]
+              : []),
+            ...currentMessages.map(msg => {
+              if (msg.role === 'tool') {
+                return {
+                  role: 'tool' as const,
+                  tool_call_id: msg.tool_call_id!,
+                  content: msg.content,
+                };
+              }
+              return {
+                role: msg.role as 'user' | 'assistant',
+                content: msg.content,
+                ...(msg.extra?.tool_calls && { tool_calls: msg.extra.tool_calls }),
+              };
+            }),
+          ];
+
+          const toolCallsMap = new Map<number, Partial<ToolCall>>();
+          let finishReason: string | undefined;
+
+          const stream = client.chat.completions.create({
+            model: selectedModel,
+            messages: apiMessages,
+            stream: true,
+            temperature: settings.generation.temperature,
+            top_p: settings.generation.top_p,
+            top_k: settings.generation.top_k,
+            min_p: settings.generation.min_p,
+            max_tokens:
+              settings.generation.max_tokens === -1 ? undefined : settings.generation.max_tokens,
+            repeat_penalty: settings.generation.repeat_penalty,
+            presence_penalty: settings.generation.presence_penalty,
+            frequency_penalty: settings.generation.frequency_penalty,
+            ...(tools && tools.length > 0 && { tools }),
+          });
+
+          for await (const chunk of stream) {
+            if (abortController.signal.aborted) {
+              break;
+            }
+
+            const choice = chunk.choices?.[0];
+            const content = choice?.delta?.content || '';
+            const reasoningContent = choice?.delta?.reasoning_content || '';
+            finishReason = choice?.finish_reason;
+
+            const toolCallDeltas = choice?.delta?.tool_calls;
+            if (toolCallDeltas) {
+              for (const delta of toolCallDeltas) {
+                const index = delta.index;
+                const existing = toolCallsMap.get(index) || {};
+
+                toolCallsMap.set(index, {
+                  id: delta.id || existing.id,
+                  type: (delta.type as 'function') || existing.type,
+                  function: {
+                    name: delta.function?.name || existing.function?.name || '',
+                    arguments:
+                      (existing.function?.arguments || '') + (delta.function?.arguments || ''),
+                  },
+                });
+              }
+
+              const completedToolCalls: ToolCall[] = Array.from(toolCallsMap.values())
+                .filter((tc): tc is ToolCall => !!(tc.id && tc.type && tc.function?.name))
+                .map(tc => ({
+                  id: tc.id!,
+                  type: tc.type!,
+                  function: {
+                    name: tc.function!.name,
+                    arguments: tc.function!.arguments || '',
+                  },
+                }));
+
+              setMessages(prev => {
+                const updated = [...prev];
+                const lastIndex = updated.length - 1;
+                updated[lastIndex] = {
+                  ...updated[lastIndex],
+                  extra: {
+                    ...updated[lastIndex].extra,
+                    tool_calls: completedToolCalls,
+                  },
+                };
+                return updated;
+              });
+            }
+
+            if (content || reasoningContent) {
+              setMessages(prev => {
+                const updated = [...prev];
+                const lastIndex = updated.length - 1;
+                updated[lastIndex] = {
+                  ...updated[lastIndex],
+                  content: updated[lastIndex].content + content,
+                  extra: {
+                    ...updated[lastIndex].extra,
+                    reasoning_content:
+                      (updated[lastIndex].extra?.reasoning_content || '') + reasoningContent,
+                  },
+                };
+                return updated;
+              });
+            }
+          }
+
+          const completedToolCalls: ToolCall[] = Array.from(toolCallsMap.values())
+            .filter((tc): tc is ToolCall => !!(tc.id && tc.type && tc.function?.name))
+            .map(tc => ({
+              id: tc.id!,
+              type: tc.type!,
+              function: {
+                name: tc.function!.name,
+                arguments: tc.function!.arguments || '',
+              },
+            }));
+
+          if (finishReason === 'stop' || completedToolCalls.length === 0) {
+            shouldContinue = false;
             break;
           }
-          const content = chunk.choices?.[0]?.delta?.content || '';
-          const reasoningContent = chunk.choices?.[0]?.delta?.reasoning_content || '';
 
-          if (content || reasoningContent) {
-            setMessages(prev => {
-              const updated = [...prev];
-              const lastIndex = updated.length - 1;
-              updated[lastIndex] = {
-                ...updated[lastIndex],
-                content: updated[lastIndex].content + content,
-                extra: {
-                  reasoning_content:
-                    (updated[lastIndex].extra?.reasoning_content || '') + reasoningContent,
-                },
-              };
-              return updated;
-            });
-          }
+          const toolResultMessages: ChatMessage[] = await Promise.all(
+            completedToolCalls.map(async toolCall => {
+              const { toolsetName, method } = parseToolName(toolCall.function.name);
+
+              if (!method) {
+                return {
+                  role: 'tool' as const,
+                  tool_call_id: toolCall.id,
+                  content: JSON.stringify({
+                    error: `Invalid tool name format: ${toolCall.function.name}`,
+                  }),
+                };
+              }
+
+              const toolset = toolsets?.find(ts => ts.name === toolsetName);
+              if (!toolset) {
+                return {
+                  role: 'tool' as const,
+                  tool_call_id: toolCall.id,
+                  content: JSON.stringify({
+                    error: `Toolset not found: ${toolsetName}`,
+                  }),
+                };
+              }
+
+              try {
+                const args = JSON.parse(toolCall.function.arguments);
+                const timeout = settings.generation.toolTimeout || DEFAULT_TOOL_TIMEOUT_MS;
+
+                const timeoutPromise = new Promise((_, reject) =>
+                  setTimeout(
+                    () => reject(new Error(`Tool execution timed out after ${timeout / 1000}s`)),
+                    timeout
+                  )
+                );
+
+                const executionPromise = client.sendApiRequest(
+                  'POST',
+                  `/bodhi/v1/toolsets/${toolset.id}/execute/${method}`,
+                  args,
+                  undefined,
+                  true
+                );
+
+                const result = await Promise.race([executionPromise, timeoutPromise]);
+
+                if ('error' in result) {
+                  return {
+                    role: 'tool' as const,
+                    tool_call_id: toolCall.id,
+                    content: JSON.stringify({
+                      error: (result as { error: unknown }).error,
+                    }),
+                  };
+                }
+
+                return {
+                  role: 'tool' as const,
+                  tool_call_id: toolCall.id,
+                  content: JSON.stringify((result as { response?: unknown }).response || result),
+                };
+              } catch (err) {
+                return {
+                  role: 'tool' as const,
+                  tool_call_id: toolCall.id,
+                  content: JSON.stringify({
+                    error: err instanceof Error ? err.message : 'Unknown error',
+                  }),
+                };
+              }
+            })
+          );
+
+          setMessages(prev => [...prev, ...toolResultMessages]);
+          currentMessages = [...currentMessages, currentMessages[currentMessages.length - 1]];
+          const lastAssistantMsg = currentMessages[currentMessages.length - 1];
+          lastAssistantMsg.extra = {
+            ...lastAssistantMsg.extra,
+            tool_calls: completedToolCalls,
+          };
+          currentMessages = [...currentMessages, ...toolResultMessages];
+
+          setMessages(prev => [...prev, { role: 'assistant', content: '' }]);
+        }
+
+        if (iteration >= maxIterations) {
+          toast.error(`Maximum tool iterations (${maxIterations}) reached`);
         }
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {

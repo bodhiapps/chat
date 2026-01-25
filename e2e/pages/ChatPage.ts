@@ -64,6 +64,21 @@ export class ChatPage {
     // Mobile kebab menu
     messageKebabMenu: '[data-testid="message-kebab-menu"]',
     messageActionsDropdown: '[data-testid="message-actions-dropdown"]',
+    // Toolsets
+    toolsetsPopoverTrigger: '[data-testid="toolsets-popover-trigger"]',
+    toolsetsPopoverContent: '[data-testid="toolsets-popover-content"]',
+    toolsetsBadge: '[data-testid="toolsets-badge"]',
+    toolsetRow: (id: string) => `[data-testid="toolset-row-${id}"]`,
+    toolsetCheckbox: (id: string) => `[data-testid="toolset-checkbox-${id}"]`,
+    toolsetExpand: (id: string) => `[data-testid="toolset-expand-${id}"]`,
+    toolCheckbox: (toolsetId: string, toolName: string) =>
+      `[data-testid="tool-checkbox-${toolsetId}-${toolName}"]`,
+    toolCall: (id: string) => `[data-testid="tool-call-${id}"]`,
+    toolCallToggle: (id: string) => `[data-testid="tool-call-toggle-${id}"]`,
+    toolCallStatus: (id: string) => `[data-testid="tool-call-status-${id}"]`,
+    // Settings
+    maxToolIterationsInput: '[data-testid="settings-max-tool-iterations"]',
+    toolTimeoutInput: '[data-testid="settings-tool-timeout"]',
   };
 
   async waitForPageLoad(): Promise<void> {
@@ -573,5 +588,51 @@ export class ChatPage {
 
   async isSearchModalVisible(): Promise<boolean> {
     return await this.page.locator(this.selectors.searchModal).isVisible();
+  }
+
+  // ===== Toolsets Methods =====
+
+  async openToolsetsPopover(): Promise<void> {
+    await this.page.locator(this.selectors.toolsetsPopoverTrigger).click();
+    await this.page.locator(this.selectors.toolsetsPopoverContent).waitFor({ state: 'visible' });
+  }
+
+  async closeToolsetsPopover(): Promise<void> {
+    await this.page.keyboard.press('Escape');
+    await this.page.locator(this.selectors.toolsetsPopoverContent).waitFor({ state: 'hidden' });
+  }
+
+  async enableToolset(toolsetId: string): Promise<void> {
+    await this.openToolsetsPopover();
+    await this.page.locator(this.selectors.toolsetCheckbox(toolsetId)).click();
+    const badge = this.page.locator(this.selectors.toolsetsBadge);
+    await badge.waitFor({ state: 'visible' });
+  }
+
+  async getEnabledToolCount(): Promise<number> {
+    const badge = this.page.locator(this.selectors.toolsetsBadge);
+    const isVisible = await badge.isVisible();
+    if (!isVisible) return 0;
+    const text = await badge.textContent();
+    return parseInt(text || '0', 10);
+  }
+
+  async waitForToolsetsReady(): Promise<void> {
+    await this.page
+      .locator(`${this.selectors.toolsetsPopoverContent}[data-teststate="ready"]`)
+      .waitFor({ state: 'visible' });
+  }
+
+  async waitForToolCallComplete(id: string): Promise<void> {
+    const toolCall = this.page.locator(this.selectors.toolCall(id));
+    await toolCall.waitFor({
+      state: 'visible',
+      timeout: 120000,
+    });
+    await this.page
+      .locator(
+        `${this.selectors.toolCall(id)}[data-teststate="completed"], ${this.selectors.toolCall(id)}[data-teststate="error"]`
+      )
+      .waitFor({ timeout: 120000 });
   }
 }

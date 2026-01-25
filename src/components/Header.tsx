@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useSettingsContext } from '@/hooks/useSettingsContext';
 import { SettingsDialog } from './settings/SettingsDialog';
+import { EXA_TOOLSET_SCOPE_UUID } from '@/env';
 
 export default function Header() {
   const {
@@ -24,7 +25,8 @@ export default function Header() {
   const { openSettingsDialog } = useSettingsContext();
 
   const handleLogin = async () => {
-    const authState = await login();
+    const toolsetScopeIds = EXA_TOOLSET_SCOPE_UUID ? [EXA_TOOLSET_SCOPE_UUID] : undefined;
+    const authState = await login({ toolsetScopeIds });
     if (authState?.status === 'error' && authState.error) {
       toast.error(authState.error.message);
     }

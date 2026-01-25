@@ -75,7 +75,21 @@ export function MessageList({
     }
   }, [highlightedMessageId]);
 
-  if (messages.length === 0) {
+  const displayMessages = messages.filter(msg => msg.role !== 'tool');
+
+  const getToolResults = (index: number): ChatMessage[] => {
+    const results: ChatMessage[] = [];
+    for (let i = index + 1; i < messages.length; i++) {
+      if (messages[i].role === 'tool') {
+        results.push(messages[i]);
+      } else {
+        break;
+      }
+    }
+    return results;
+  };
+
+  if (displayMessages.length === 0) {
     return <EmptyConversation currentConversationId={currentConversationId} />;
   }
 
@@ -99,27 +113,33 @@ export function MessageList({
     >
       <div className="p-4 min-h-full">
         <div className="max-w-4xl mx-auto">
-          {messages.map((msg, index) => (
-            <MessageBubble
-              key={msg.id || index}
-              message={msg}
-              index={index}
-              messageId={msg.id}
-              isHighlighted={msg.id === highlightedMessageId}
-              isStreaming={isStreaming}
-              isLastMessage={index === messages.length - 1}
-              onRetry={onRetryMessage ? () => onRetryMessage(index) : undefined}
-              onEdit={
-                msg.id && onEditMessage
-                  ? (newContent: string) => onEditMessage(msg.id!, newContent)
-                  : undefined
-              }
-              onDelete={msg.id && onDeleteMessage ? () => onDeleteMessage(msg.id!) : undefined}
-              onGetCascadeCount={
-                msg.id && onGetCascadeCount ? () => onGetCascadeCount(msg.id!) : undefined
-              }
-            />
-          ))}
+          {displayMessages.map((msg, displayIndex) => {
+            const originalIndex = messages.indexOf(msg);
+            const toolResults = getToolResults(originalIndex);
+
+            return (
+              <MessageBubble
+                key={msg.id || displayIndex}
+                message={msg}
+                index={displayIndex}
+                messageId={msg.id}
+                isHighlighted={msg.id === highlightedMessageId}
+                isStreaming={isStreaming}
+                isLastMessage={displayIndex === displayMessages.length - 1}
+                onRetry={onRetryMessage ? () => onRetryMessage(originalIndex) : undefined}
+                onEdit={
+                  msg.id && onEditMessage
+                    ? (newContent: string) => onEditMessage(msg.id!, newContent)
+                    : undefined
+                }
+                onDelete={msg.id && onDeleteMessage ? () => onDeleteMessage(msg.id!) : undefined}
+                onGetCascadeCount={
+                  msg.id && onGetCascadeCount ? () => onGetCascadeCount(msg.id!) : undefined
+                }
+                toolResults={toolResults}
+              />
+            );
+          })}
           {isStreaming && (
             <div data-testid="streaming-indicator" className="flex justify-start mb-4">
               <div className="bg-muted px-4 py-2 rounded-lg border border-border">

@@ -11,11 +11,25 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useChatContext } from '@/context/ChatContext';
+import { ToolsetsPopover } from './ToolsetsPopover';
 
 export function InputArea() {
   const { isReady, isAuthenticated } = useBodhi();
-  const { sendMessage, selectedModel, setSelectedModel, models, isLoadingModels, loadModels } =
-    useChatContext();
+  const {
+    sendMessage,
+    selectedModel,
+    setSelectedModel,
+    models,
+    isLoadingModels,
+    loadModels,
+    isStreaming,
+    toolsets,
+    isLoadingToolsets,
+    enabledTools,
+    toggleTool,
+    toggleToolset,
+    getToolsetCheckboxState,
+  } = useChatContext();
   const [message, setMessage] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -83,6 +97,16 @@ export function InputArea() {
                 <kbd className="px-1 py-0.5 bg-muted rounded text-xs">Enter</kbd> for new line
               </span>
               <div className="flex items-center gap-2">
+                <ToolsetsPopover
+                  toolsets={toolsets}
+                  isLoading={isLoadingToolsets}
+                  enabledTools={enabledTools}
+                  toggleTool={toggleTool}
+                  toggleToolset={toggleToolset}
+                  getToolsetCheckboxState={getToolsetCheckboxState}
+                  disabled={isStreaming || !isAuthenticated || !isReady}
+                />
+
                 <Select
                   value={selectedModel}
                   onValueChange={setSelectedModel}

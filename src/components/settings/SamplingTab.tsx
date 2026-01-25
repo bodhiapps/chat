@@ -111,6 +111,40 @@ export function SamplingTab() {
           data-testid="settings-sampling-max_tokens"
         />
       </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="maxToolIterations">Max Tool Iterations</Label>
+        <Input
+          id="maxToolIterations"
+          type="number"
+          min={VALIDATION_RANGES.maxToolIterations.min}
+          max={VALIDATION_RANGES.maxToolIterations.max}
+          step={VALIDATION_RANGES.maxToolIterations.step}
+          value={settings.generation.maxToolIterations}
+          onChange={e =>
+            updateSetting('generation', 'maxToolIterations', parseInt(e.target.value) || 5)
+          }
+          data-testid="settings-max-tool-iterations"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex justify-between items-center">
+          <Label htmlFor="toolTimeout">Tool Timeout (seconds)</Label>
+          <span className="text-sm text-muted-foreground">
+            {(settings.generation.toolTimeout / 1000).toFixed(0)}s
+          </span>
+        </div>
+        <Slider
+          id="toolTimeout"
+          min={VALIDATION_RANGES.toolTimeout.min}
+          max={VALIDATION_RANGES.toolTimeout.max}
+          step={VALIDATION_RANGES.toolTimeout.step}
+          value={[settings.generation.toolTimeout]}
+          onValueChange={([value]) => updateSetting('generation', 'toolTimeout', value)}
+          data-testid="settings-tool-timeout"
+        />
+      </div>
     </div>
   );
 }

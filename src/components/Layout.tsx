@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useBodhi } from '@bodhiapp/bodhi-js-react';
+import { toast } from 'sonner';
 import Header from './Header';
 import { ChatContainer } from './chat/ChatContainer';
 import { ConversationSidebar } from './chat/ConversationSidebar';
@@ -8,6 +9,7 @@ import { ShortcutGuideModal } from './chat/ShortcutGuideModal';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useChatContext } from '@/context/ChatContext';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { EXA_TOOLSET_SCOPE_UUID } from '@/env';
 
 export default function Layout() {
   const { auth, isAuthenticated, login } = useBodhi();
@@ -59,6 +61,14 @@ export default function Layout() {
     onEscape: handleEscape,
   });
 
+  const handleLogin = useCallback(async () => {
+    const toolsetScopeIds = EXA_TOOLSET_SCOPE_UUID ? [EXA_TOOLSET_SCOPE_UUID] : undefined;
+    const authState = await login({ toolsetScopeIds });
+    if (authState?.status === 'error' && authState.error) {
+      toast.error(authState.error.message);
+    }
+  }, [login]);
+
   const handleSearchResultClick = async (conversationId: string, messageId: string) => {
     await loadConversation(conversationId);
     setTimeout(() => scrollToMessage?.(messageId), 100);
@@ -77,7 +87,7 @@ export default function Layout() {
           onSearchClick={() => setIsSearchOpen(true)}
           userId={userId}
           isAuthenticated={isAuthenticated}
-          onLogin={login}
+          onLogin={handleLogin}
         />
         <ChatContainer />
       </div>

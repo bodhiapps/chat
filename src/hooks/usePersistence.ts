@@ -113,6 +113,7 @@ export function usePersistence(userId: string | null) {
         extra: message.extra,
         model,
         createdAt: Date.now(),
+        ...(message.tool_call_id && { tool_call_id: message.tool_call_id }),
       };
 
       try {
@@ -134,14 +135,13 @@ export function usePersistence(userId: string | null) {
 
   const loadMessages = useCallback(async (convId: string): Promise<ChatMessage[]> => {
     const messages = await db.messages.where('convId').equals(convId).sortBy('createdAt');
-    return messages
-      .filter(msg => msg.role === 'user' || msg.role === 'assistant')
-      .map(msg => ({
-        id: msg.id,
-        role: msg.role as 'user' | 'assistant',
-        content: msg.content,
-        extra: msg.extra,
-      }));
+    return messages.map(msg => ({
+      id: msg.id,
+      role: msg.role as 'user' | 'assistant' | 'tool',
+      content: msg.content,
+      extra: msg.extra,
+      ...(msg.tool_call_id && { tool_call_id: msg.tool_call_id }),
+    }));
   }, []);
 
   const updateMessage = useCallback(

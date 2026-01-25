@@ -1,12 +1,17 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useBodhi } from '@bodhiapp/bodhi-js-react';
 import { useChat } from '@/hooks/useChat';
 import { usePersistence } from '@/hooks/usePersistence';
+import { useToolsets } from '@/hooks/useToolsets';
+import { useToolsetSelection } from '@/hooks/useToolsetSelection';
 import type { ChatMessage } from '@/hooks/useChat';
+import type { components } from '@bodhiapp/bodhi-js-react/api';
 import { QuotaCleanupError } from '@/types/errors';
+
+type ToolsetResponse = components['schemas']['ToolsetResponse'];
 
 interface ChatContextValue {
   messages: ChatMessage[];
@@ -30,6 +35,12 @@ interface ChatContextValue {
   editMessage: (messageId: string, newContent: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
   getMessageCascadeCount: (messageId: string) => Promise<number>;
+  toolsets: ToolsetResponse[];
+  isLoadingToolsets: boolean;
+  enabledTools: Record<string, string[]>;
+  toggleTool: (toolsetId: string, toolName: string) => void;
+  toggleToolset: (toolsetId: string) => void;
+  getToolsetCheckboxState: (toolsetId: string) => 'checked' | 'unchecked' | 'indeterminate';
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
@@ -37,9 +48,15 @@ const ChatContext = createContext<ChatContextValue | null>(null);
 export function ChatProvider({ children }: { children: ReactNode }) {
   const { auth, isAuthenticated } = useBodhi();
   const userId = isAuthenticated ? (auth.user?.sub ?? null) : null;
+  const prevAuthRef = useRef(isAuthenticated);
 
   const chat = useChat();
   const persistence = usePersistence(userId);
+  const toolsetsHook = useToolsets();
+  const [conversationEnabledTools, setConversationEnabledTools] = useState<
+    Record<string, string[]> | undefined
+  >(undefined);
+  const toolSelection = useToolsetSelection(toolsetsHook.toolsets, conversationEnabledTools);
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [prevStreamingState, setPrevStreamingState] = useState(false);
@@ -49,6 +66,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setHighlightedMessageId(messageId);
     setTimeout(() => setHighlightedMessageId(null), 2000);
   }, []);
+
+  // Fetch toolsets when auth state changes from false to true
+  useEffect(() => {
+    if (!prevAuthRef.current && isAuthenticated) {
+      toolsetsHook.refetch();
+    }
+    prevAuthRef.current = isAuthenticated;
+  }, [isAuthenticated, toolsetsHook]);
 
   useEffect(() => {
     if (chat.error) {
@@ -141,7 +166,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      await chat.sendMessage(prompt);
+      const tools = toolSelection.getEnabledToolDefinitions();
+      await chat.sendMessage(prompt, tools, toolsetsHook.toolsets);
 
       // Update the user message with the persisted ID
       if (userMessageId) {
@@ -161,12 +187,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         );
       }
     },
-    [chat, currentConversationId, persistence, userId]
+    [chat, currentConversationId, persistence, userId, toolSelection, toolsetsHook.toolsets]
   );
 
   const startNewConversation = useCallback(() => {
     chat.clearMessages();
     setCurrentConversationId(null);
+    setConversationEnabledTools(undefined);
   }, [chat]);
 
   const editMessage = useCallback(
@@ -221,6 +248,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     editMessage,
     deleteMessage,
     getMessageCascadeCount,
+    toolsets: toolsetsHook.toolsets,
+    isLoadingToolsets: toolsetsHook.isLoading,
+    enabledTools: toolSelection.enabledTools,
+    toggleTool: toolSelection.toggleTool,
+    toggleToolset: toolSelection.toggleToolset,
+    getToolsetCheckboxState: toolSelection.getToolsetCheckboxState,
   };
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
