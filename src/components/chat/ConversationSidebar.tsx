@@ -138,7 +138,14 @@ export function ConversationSidebar({
               <p className="text-sm text-muted-foreground mb-4">
                 Log in to save and access your chat history
               </p>
-              <Button variant="outline" size="sm" onClick={() => { onLogin(); }} data-testid="btn-sidebar-login">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onLogin();
+                }}
+                data-testid="btn-sidebar-login"
+              >
                 Log in
               </Button>
             </div>
