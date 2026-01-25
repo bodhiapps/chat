@@ -81,7 +81,7 @@ App.tsx (BodhiProvider wrapper)
    ```bash
    make download-model
    ```
-   Downloads `google_gemma-3-1b-it-Q4_K_M.gguf` to `test_hf_home/`
+   Downloads `Qwen3-1.7B-Q8_0.gguf` to `test_hf_home/`
 
 ### E2E Architecture
 - **BodhiServerManager**: Spawns embedded bodhi server at port 22222 for tests

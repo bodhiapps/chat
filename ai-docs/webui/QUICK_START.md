@@ -11,7 +11,7 @@ cd /Users/amir36/Documents/workspace/src/github.com/bodhiapps/chat
 
 # Verify setup
 ls e2e/.env.test.local                              # E2E credentials exist
-ls test_hf_home/google_gemma-3-1b-it-Q4_K_M.gguf   # Test model exists
+ls test_hf_home/Qwen3-1.7B-Q8_0.gguf                # Test model exists
 npm run check                                        # Should pass
 npm run e2e                                          # Should pass
 ```

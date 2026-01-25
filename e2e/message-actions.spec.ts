@@ -17,7 +17,7 @@ test.describe.serial('Message Actions - Copy, Edit, Delete', () => {
     await chatPage.loginAs(TEST_USER, TEST_PASSWORD);
 
     // Send initial message
-    const initialMessage = 'Answer in exactly 3 words: What is the capital of France?';
+    const initialMessage = 'Answer in exactly 3 words: What is the capital of France? /nothink';
     await chatPage.sendMessage(initialMessage);
     await chatPage.waitForResponse();
 
@@ -53,7 +53,7 @@ test.describe.serial('Message Actions - Copy, Edit, Delete', () => {
       expect(editContent).toContain('capital of France');
 
       // Modify content
-      const newMessage = 'Answer in exactly 2 words: What is 2 + 2?';
+      const newMessage = 'Answer in exactly 2 words: What is 2 + 2? /nothink';
       await chatPage.fillEditTextarea(newMessage);
 
       // Save the edit
@@ -104,7 +104,7 @@ test.describe.serial('Message Actions - Copy, Edit, Delete', () => {
 
     await test.step('Delete message with cascade confirmation', async () => {
       // Send a second message to test cascade delete
-      const secondMessage = 'Answer in 1 word: What color is the sky?';
+      const secondMessage = 'Answer in 1 word: What color is the sky? /nothink';
       await chatPage.sendMessage(secondMessage);
       await chatPage.waitForResponse();
 
@@ -132,7 +132,7 @@ test.describe.serial('Message Actions - Copy, Edit, Delete', () => {
 
     await test.step('Delete message - cancel preserves messages', async () => {
       // Send a new message
-      const newMessage = 'Answer in 1 word: What is the color of grass?';
+      const newMessage = 'Answer in 1 word: What is the color of grass? /nothink';
       await chatPage.sendMessage(newMessage);
       await chatPage.waitForResponse();
 

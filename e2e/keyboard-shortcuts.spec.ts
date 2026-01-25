@@ -49,7 +49,7 @@ test.describe('Keyboard Shortcuts', () => {
 
     await test.step('Ctrl+Shift+O creates new conversation', async () => {
       // First, send a message to create a conversation
-      const testMessage = 'Answer in 1 word: What is 1+1?';
+      const testMessage = 'Answer in 1 word: What is 1+1? /nothink';
       await chatPage.sendMessage(testMessage);
       await chatPage.waitForResponse();
 
@@ -90,7 +90,7 @@ test.describe('Keyboard Shortcuts', () => {
       expect(isSearchClosed).toBe(false);
 
       // Send a message to have content
-      await chatPage.sendMessage('Quick test message');
+      await chatPage.sendMessage('Quick test message /nothink');
       await chatPage.waitForResponse();
 
       const countBefore = await chatPage.getMessageCount();

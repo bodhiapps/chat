@@ -83,7 +83,7 @@ test.describe('Settings Dialog', () => {
       await chatPage.settingsSection.close();
 
       await chatPage.clickNewConversation();
-      await chatPage.sendMessage('write an essay on festivals of india');
+      await chatPage.sendMessage('write an essay on festivals of india /nothink');
       const shortResponse = await chatPage.waitForResponse();
       const shortWordCount = chatPage.countWords(shortResponse);
 
@@ -96,7 +96,7 @@ test.describe('Settings Dialog', () => {
       await chatPage.settingsSection.close();
 
       await chatPage.clickNewConversation();
-      await chatPage.sendMessage('write an essay on festivals of india in max 100 words');
+      await chatPage.sendMessage('write an essay on festivals of india in max 100 words /nothink');
       const longResponse = await chatPage.waitForResponse(180000);
       const longWordCount = chatPage.countWords(longResponse);
 
@@ -106,7 +106,7 @@ test.describe('Settings Dialog', () => {
 
     await test.step('System prompt applies to chat', async () => {
       await chatPage.clickNewConversation();
-      await chatPage.sendMessage('What day comes after Monday?');
+      await chatPage.sendMessage('What day comes after Monday? /nothink');
       const responseWithoutSystemPrompt = await chatPage.waitForResponse();
 
       const hasTuesday = chatPage.containsAnyWord(responseWithoutSystemPrompt, ['tuesday']);
@@ -122,7 +122,7 @@ test.describe('Settings Dialog', () => {
       await chatPage.settingsSection.close();
 
       await chatPage.clickNewConversation();
-      await chatPage.sendMessage('What day comes after Monday?');
+      await chatPage.sendMessage('What day comes after Monday? /nothink');
       const responseWithSystemPrompt = await chatPage.waitForResponse();
 
       const hasTuesdayAfter = chatPage.containsAnyWord(responseWithSystemPrompt, ['tuesday']);

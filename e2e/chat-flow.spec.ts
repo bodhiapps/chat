@@ -18,7 +18,7 @@ test.describe('Core Chat Flow - Direct Mode', () => {
     await setupModal.completeDirectModeSetup(BACKEND_URL);
     await chatPage.loginAs(TEST_USER, TEST_PASSWORD);
 
-    const testMessage = 'Answer in max 4 words: What day comes after Monday?';
+    const testMessage = 'Answer in max 4 words: What day comes after Monday? /nothink';
     await chatPage.sendMessage(testMessage);
     await chatPage.verifyLastUserMessage(testMessage);
 
@@ -50,7 +50,7 @@ test.describe('Core Chat Flow - Direct Mode', () => {
     const messageCountAfterNew = await chatPage.getMessageCount();
     expect(messageCountAfterNew).toBe(0);
 
-    const testMessage2 = 'Answer in 1 word: What is 2+2?';
+    const testMessage2 = 'Answer in 1 word: What is 2+2? /nothink';
     await chatPage.sendMessage(testMessage2);
     await chatPage.verifyLastUserMessage(testMessage2);
 
@@ -97,7 +97,7 @@ test.describe('Core Chat Flow - Direct Mode', () => {
     await test.step('Pin/Unpin conversations', async () => {
       await chatPage.clickNewConversation();
 
-      const pinTestMessage = 'Answer in 1 word: What color is the sky?';
+      const pinTestMessage = 'Answer in 1 word: What color is the sky? /nothink';
       await chatPage.sendMessage(pinTestMessage);
       await chatPage.verifyLastUserMessage(pinTestMessage);
 
@@ -132,12 +132,12 @@ test.describe('Core Chat Flow - Direct Mode', () => {
     await test.step('Search conversations', async () => {
       await chatPage.clickNewConversation();
 
-      const searchTestMessage = 'Answer in 1 word: What fruit is yellow and curved?';
+      const searchTestMessage = 'What fruit is yellow, and is the national fruit of India? /nothink';
       await chatPage.sendMessage(searchTestMessage);
       await chatPage.verifyLastUserMessage(searchTestMessage);
 
       const response3 = await chatPage.waitForResponse();
-      expect(response3.toLowerCase()).toMatch(/banana/);
+      expect(response3.toLowerCase()).toMatch(/mango/);
 
       await chatPage.openSearchModal();
 

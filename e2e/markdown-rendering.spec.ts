@@ -16,7 +16,7 @@ test.describe.serial('Markdown Rendering', () => {
     await chatPage.loginAs(TEST_USER, TEST_PASSWORD);
 
     const testMessage =
-      'Write a simple Python function that adds two numbers. Show just the code, no explanation.';
+      'Write a simple Python function that adds two numbers. Show just the code, no explanation. /nothink';
     await chatPage.sendMessage(testMessage);
     await chatPage.waitForResponse();
 
@@ -42,7 +42,7 @@ test.describe.serial('Markdown Rendering', () => {
     await chatPage.settingsSection.close();
 
     const testMessage =
-      'Here is a comparison:\n\n| Name | Age |\n|------|-----|\n| Alice | 30 |\n| Bob | 25 |\n\nExplain what you see above.';
+      'Here is a comparison:\n\n| Name | Age |\n|------|-----|\n| Alice | 30 |\n| Bob | 25 |\n\nExplain what you see above. /nothink';
     await chatPage.sendMessage(testMessage);
 
     const hasTable = await chatPage.hasMarkdownTable();
@@ -56,7 +56,7 @@ test.describe.serial('Markdown Rendering', () => {
 
   test.skip('renders LaTeX/KaTeX formulas correctly', async ({ page }) => {
     // Note: KaTeX rendering is manually tested and working.
-    // This automated test is skipped because the small test model (gemma-3-1b)
+    // This automated test is skipped because the small test model (qwen-3-1.7b)
     // doesn't consistently follow instructions to use $$...$$ syntax.
     // The feature works correctly when proper LaTeX syntax is provided.
     const chatPage = new ChatPage(page);
@@ -68,7 +68,7 @@ test.describe.serial('Markdown Rendering', () => {
     await chatPage.loginAs(TEST_USER, TEST_PASSWORD);
 
     const testMessage =
-      'Show me the quadratic formula. Write it directly using $$...$$ syntax without code blocks or document structure.';
+      'Show me the quadratic formula. Write it directly using $$...$$ syntax without code blocks or document structure. /nothink';
     await chatPage.sendMessage(testMessage);
     await chatPage.waitForResponse();
 
@@ -86,7 +86,7 @@ test.describe.serial('Markdown Rendering', () => {
     await chatPage.loginAs(TEST_USER, TEST_PASSWORD);
 
     const testMessage =
-      'Write a simple HTML page with a button. Show complete HTML with <!DOCTYPE>, html, head, and body tags.';
+      'Write a simple HTML page with a button. Show complete HTML with <!DOCTYPE>, html, head, and body tags. /nothink';
     await chatPage.sendMessage(testMessage);
     await chatPage.waitForResponse();
 
@@ -155,7 +155,7 @@ test.describe.serial('Markdown Rendering', () => {
     await setupModal.completeDirectModeSetup(BACKEND_URL);
     await chatPage.loginAs(TEST_USER, TEST_PASSWORD);
 
-    const testMessage = 'Write a simple JavaScript function. Just code, no explanation.';
+    const testMessage = 'Write a simple JavaScript function. Just code, no explanation. /nothink';
     await chatPage.sendMessage(testMessage);
     await chatPage.waitForResponse();
 

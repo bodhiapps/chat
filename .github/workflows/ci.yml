@@ -44,6 +44,9 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
       - name: Install dependencies
         run: npm ci
 
@@ -87,15 +90,16 @@ jobs:
         id: cache-hf
         with:
           path: ${{ env.HF_HOME }}
-          key: hf-cache-${{ runner.os }}-gemma3-1b-it
+          key: hf-cache-${{ runner.os }}-qwen3-1.7b-q8
           restore-keys: |
             hf-cache-${{ runner.os }}-
 
       - name: Setup Python and download model
         if: steps.cache-hf.outputs.cache-hit != 'true'
         run: |
-          python -m pip install -U pip huggingface_hub
-          python -c "from huggingface_hub import hf_hub_download; hf_hub_download('bartowski/google_gemma-3-1b-it-GGUF', 'google_gemma-3-1b-it-Q4_K_M.gguf', revision='116f76234503685a98f572982177b11d44ec8ff1')"
+          uv pip install --system -U pip
+          uv pip install --system -U "huggingface_hub[cli]"
+          hf download --revision daeb8e2d528a760970442092f6bf1e55c3b659eb ggml-org/Qwen3-1.7B-GGUF Qwen3-1.7B-Q8_0.gguf
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
 

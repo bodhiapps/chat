@@ -11,7 +11,7 @@
    ```bash
    make download-model
    ```
-   Downloads `google_gemma-3-1b-it-Q4_K_M.gguf` (~2GB) to `test_hf_home/`.
+   Downloads `Qwen3-1.7B-Q8_0.gguf` (~1.8GB) to `test_hf_home/`.
 
 3. **Configure test environment:**
    ```bash
@@ -65,5 +65,5 @@ Configure these repository secrets in **Settings → Secrets and variables → A
 
 **Notes:**
 - Non-secret config (AUTH_URL, AUTH_REALM, CLIENT_ID) is hardcoded in `.github/workflows/ci.yml`
-- Models are cached at `~/.cache/huggingface` with key `hf-cache-${{ runner.os }}-gemma3-1b-it`
-- First CI run downloads model (~2GB), subsequent runs use cache
+- Models are cached at `~/.cache/huggingface` with key `hf-cache-${{ runner.os }}-qwen3-1.7b-q8`
+- First CI run downloads model (~1.8GB), subsequent runs use cache
