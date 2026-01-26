@@ -3,13 +3,7 @@ import { useBodhi, BodhiBadge } from '@bodhiapp/bodhi-js-react';
 import { RefreshCw, ArrowUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
 import { useChatContext } from '@/context/ChatContext';
 import { ToolsetsPopover } from './ToolsetsPopover';
 
@@ -24,6 +18,7 @@ export function InputArea() {
     loadModels,
     isStreaming,
     toolsets,
+    scopeEnabledMap,
     isLoadingToolsets,
     enabledTools,
     toggleTool,
@@ -99,6 +94,7 @@ export function InputArea() {
               <div className="flex items-center gap-2">
                 <ToolsetsPopover
                   toolsets={toolsets}
+                  scopeEnabledMap={scopeEnabledMap}
                   isLoading={isLoadingToolsets}
                   enabledTools={enabledTools}
                   toggleTool={toggleTool}
@@ -107,28 +103,23 @@ export function InputArea() {
                   disabled={isStreaming || !isAuthenticated || !isReady}
                 />
 
-                <Select
+                <Input
+                  data-testid="model-selector"
+                  data-teststate={
+                    isLoadingModels ? 'loading' : models.length === 0 ? 'no-models' : 'ready'
+                  }
+                  list="model-suggestions"
                   value={selectedModel}
-                  onValueChange={setSelectedModel}
+                  onChange={e => setSelectedModel(e.target.value)}
+                  placeholder={models.length === 0 ? 'No models' : 'Enter or select model...'}
+                  className="w-[240px] border-0 focus-visible:ring-0"
                   disabled={models.length === 0}
-                >
-                  <SelectTrigger
-                    data-testid="model-selector"
-                    data-teststate={
-                      isLoadingModels ? 'loading' : models.length === 0 ? 'no-models' : 'ready'
-                    }
-                    className="w-[240px] border-0 focus:ring-0"
-                  >
-                    <SelectValue placeholder="No models" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {models.map(model => (
-                      <SelectItem key={model} value={model}>
-                        {model}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
+                <datalist id="model-suggestions">
+                  {models.map(model => (
+                    <option key={model} value={model} />
+                  ))}
+                </datalist>
 
                 <Button
                   data-testid="btn-refresh-models"

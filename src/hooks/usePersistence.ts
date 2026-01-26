@@ -33,7 +33,7 @@ export function usePersistence(userId: string | null) {
   );
 
   const createConversation = useCallback(
-    async (name: string): Promise<string> => {
+    async (name: string, enabledTools?: Record<string, string[]>): Promise<string> => {
       if (!userId) throw new Error('User not authenticated');
 
       const id = uuidv4();
@@ -43,6 +43,7 @@ export function usePersistence(userId: string | null) {
         name,
         lastModified: Date.now(),
         pinned: false,
+        ...(enabledTools && { enabledTools }),
       };
       await db.conversations.add(conversation);
       return id;
@@ -103,7 +104,12 @@ export function usePersistence(userId: string | null) {
   }, [userId]);
 
   const saveMessage = useCallback(
-    async (convId: string, message: ChatMessage, model?: string): Promise<string> => {
+    async (
+      convId: string,
+      message: ChatMessage,
+      model?: string,
+      enabledTools?: Record<string, string[]>
+    ): Promise<string> => {
       const messageId = uuidv4();
       const dbMessage: Message = {
         id: messageId,
@@ -118,12 +124,18 @@ export function usePersistence(userId: string | null) {
 
       try {
         await db.messages.add(dbMessage);
-        await db.conversations.update(convId, { lastModified: Date.now() });
+        await db.conversations.update(convId, {
+          lastModified: Date.now(),
+          ...(enabledTools && { enabledTools }),
+        });
       } catch (error) {
         if (error instanceof Error && error.name === 'QuotaExceededError') {
           await cleanupOldestConversations(3);
           await db.messages.add(dbMessage);
-          await db.conversations.update(convId, { lastModified: Date.now() });
+          await db.conversations.update(convId, {
+            lastModified: Date.now(),
+            ...(enabledTools && { enabledTools }),
+          });
           throw new QuotaCleanupError('Cleaned up old conversations to free space');
         }
         throw error;

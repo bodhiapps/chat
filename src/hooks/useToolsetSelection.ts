@@ -1,8 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
-import type { components } from '@bodhiapp/bodhi-js-react/api';
-import type { ToolDefinition } from '@/types/tools';
-
-type ToolsetResponse = components['schemas']['ToolsetResponse'];
+import type { ToolsetResponse } from '@bodhiapp/bodhi-js-react/api';
+import type { ToolDefinition, JSONSchema } from '@/types/tools';
 
 interface UseToolsetSelectionReturn {
   enabledTools: Record<string, string[]>;
@@ -36,8 +34,14 @@ export function useToolsetSelection(
   conversationEnabledTools?: Record<string, string[]>
 ): UseToolsetSelectionReturn {
   const [enabledTools, setEnabledTools] = useState<Record<string, string[]>>(
-    conversationEnabledTools || {}
+    () => conversationEnabledTools || {}
   );
+  const [prevConversationTools, setPrevConversationTools] = useState(conversationEnabledTools);
+
+  if (prevConversationTools !== conversationEnabledTools) {
+    setPrevConversationTools(conversationEnabledTools);
+    setEnabledTools(conversationEnabledTools || {});
+  }
 
   const toolsetsById = useMemo(() => {
     const map = new Map<string, ToolsetResponse>();
@@ -120,7 +124,7 @@ export function useToolsetSelection(
           function: {
             name: `toolset__${toolset.name}__${tool.function.name}`,
             description: tool.function.description,
-            parameters: tool.function.parameters,
+            parameters: tool.function.parameters as JSONSchema,
           },
         });
       }

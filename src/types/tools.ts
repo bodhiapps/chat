@@ -52,17 +52,5 @@ export interface ToolExecutionResult {
   error?: string;
 }
 
-// Toolset from API (GET /bodhi/v1/toolsets)
-export interface ToolsetResponse {
-  id: string;
-  name: string;
-  description: string;
-  tools: Array<{
-    name: string;
-    description: string;
-    parameters: JSONSchema;
-  }>;
-}
-
 // Constants
 export const DEFAULT_TOOL_TIMEOUT_MS = 30000;

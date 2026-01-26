@@ -1,9 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { parseToolName, useToolsetSelection } from './useToolsetSelection';
-import type { components } from '@bodhiapp/bodhi-js-react/api';
-
-type ToolsetResponse = components['schemas']['ToolsetResponse'];
+import type { ToolsetResponse } from '@bodhiapp/bodhi-js-react/api';
 
 describe('parseToolName', () => {
   it('parses valid toolset name format', () => {
@@ -44,11 +42,11 @@ describe('useToolsetSelection', () => {
     {
       id: 'toolset1',
       name: 'exa',
-      toolset_type: 'builtin-exa-web-search',
+      scope: 'builtin-exa-web-search',
+      scope_uuid: 'scope-uuid-1',
       description: 'Exa search',
       enabled: true,
       has_api_key: true,
-      app_enabled: true,
       created_at: '2024-01-01T00:00:00Z',
       updated_at: '2024-01-01T00:00:00Z',
       tools: [
@@ -73,11 +71,11 @@ describe('useToolsetSelection', () => {
     {
       id: 'toolset2',
       name: 'calculator',
-      toolset_type: 'builtin-calculator',
+      scope: 'builtin-calculator',
+      scope_uuid: 'scope-uuid-2',
       description: 'Math operations',
       enabled: true,
       has_api_key: false,
-      app_enabled: true,
       created_at: '2024-01-01T00:00:00Z',
       updated_at: '2024-01-01T00:00:00Z',
       tools: [
@@ -95,33 +93,33 @@ describe('useToolsetSelection', () => {
 
   describe('getToolsetCheckboxState', () => {
     it('returns unchecked when no tools enabled', () => {
-      const { result } = renderHook(() => useToolsetSelection(mockToolsets, {}));
+      const initialTools = {};
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       expect(result.current.getToolsetCheckboxState('toolset1')).toBe('unchecked');
     });
 
     it('returns checked when all tools enabled', () => {
-      const { result } = renderHook(() =>
-        useToolsetSelection(mockToolsets, {
-          toolset1: ['search', 'contents'],
-        })
-      );
+      const initialTools = {
+        toolset1: ['search', 'contents'],
+      };
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       expect(result.current.getToolsetCheckboxState('toolset1')).toBe('checked');
     });
 
     it('returns indeterminate when some tools enabled', () => {
-      const { result } = renderHook(() =>
-        useToolsetSelection(mockToolsets, {
-          toolset1: ['search'],
-        })
-      );
+      const initialTools = {
+        toolset1: ['search'],
+      };
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       expect(result.current.getToolsetCheckboxState('toolset1')).toBe('indeterminate');
     });
 
     it('returns unchecked for unknown toolset', () => {
-      const { result } = renderHook(() => useToolsetSelection(mockToolsets, {}));
+      const initialTools = {};
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       expect(result.current.getToolsetCheckboxState('unknown')).toBe('unchecked');
     });
@@ -129,7 +127,8 @@ describe('useToolsetSelection', () => {
 
   describe('toggleTool', () => {
     it('enables a tool when disabled', () => {
-      const { result } = renderHook(() => useToolsetSelection(mockToolsets, {}));
+      const initialTools = {};
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       act(() => {
         result.current.toggleTool('toolset1', 'search');
@@ -141,11 +140,10 @@ describe('useToolsetSelection', () => {
     });
 
     it('disables a tool when enabled', () => {
-      const { result } = renderHook(() =>
-        useToolsetSelection(mockToolsets, {
-          toolset1: ['search', 'contents'],
-        })
-      );
+      const initialTools = {
+        toolset1: ['search', 'contents'],
+      };
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       act(() => {
         result.current.toggleTool('toolset1', 'search');
@@ -157,11 +155,10 @@ describe('useToolsetSelection', () => {
     });
 
     it('removes toolset key when last tool disabled', () => {
-      const { result } = renderHook(() =>
-        useToolsetSelection(mockToolsets, {
-          toolset1: ['search'],
-        })
-      );
+      const initialTools = {
+        toolset1: ['search'],
+      };
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       act(() => {
         result.current.toggleTool('toolset1', 'search');
@@ -173,7 +170,8 @@ describe('useToolsetSelection', () => {
 
   describe('toggleToolset', () => {
     it('enables all tools when all disabled', () => {
-      const { result } = renderHook(() => useToolsetSelection(mockToolsets, {}));
+      const initialTools = {};
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       act(() => {
         result.current.toggleToolset('toolset1');
@@ -185,11 +183,10 @@ describe('useToolsetSelection', () => {
     });
 
     it('enables all tools when some enabled', () => {
-      const { result } = renderHook(() =>
-        useToolsetSelection(mockToolsets, {
-          toolset1: ['search'],
-        })
-      );
+      const initialTools = {
+        toolset1: ['search'],
+      };
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       act(() => {
         result.current.toggleToolset('toolset1');
@@ -201,11 +198,10 @@ describe('useToolsetSelection', () => {
     });
 
     it('disables all tools when all enabled', () => {
-      const { result } = renderHook(() =>
-        useToolsetSelection(mockToolsets, {
-          toolset1: ['search', 'contents'],
-        })
-      );
+      const initialTools = {
+        toolset1: ['search', 'contents'],
+      };
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       act(() => {
         result.current.toggleToolset('toolset1');
@@ -217,18 +213,18 @@ describe('useToolsetSelection', () => {
 
   describe('getEnabledToolDefinitions', () => {
     it('returns empty array when no tools enabled', () => {
-      const { result } = renderHook(() => useToolsetSelection(mockToolsets, {}));
+      const initialTools = {};
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       expect(result.current.getEnabledToolDefinitions()).toEqual([]);
     });
 
     it('transforms enabled tools to OpenAI format', () => {
-      const { result } = renderHook(() =>
-        useToolsetSelection(mockToolsets, {
-          toolset1: ['search'],
-          toolset2: ['add'],
-        })
-      );
+      const initialTools = {
+        toolset1: ['search'],
+        toolset2: ['add'],
+      };
+      const { result } = renderHook(() => useToolsetSelection(mockToolsets, initialTools));
 
       const definitions = result.current.getEnabledToolDefinitions();
 

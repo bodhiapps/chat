@@ -8,10 +8,8 @@ import { usePersistence } from '@/hooks/usePersistence';
 import { useToolsets } from '@/hooks/useToolsets';
 import { useToolsetSelection } from '@/hooks/useToolsetSelection';
 import type { ChatMessage } from '@/hooks/useChat';
-import type { components } from '@bodhiapp/bodhi-js-react/api';
+import type { ToolsetResponse, AppToolsetConfig } from '@bodhiapp/bodhi-js-react/api';
 import { QuotaCleanupError } from '@/types/errors';
-
-type ToolsetResponse = components['schemas']['ToolsetResponse'];
 
 interface ChatContextValue {
   messages: ChatMessage[];
@@ -36,6 +34,8 @@ interface ChatContextValue {
   deleteMessage: (messageId: string) => Promise<void>;
   getMessageCascadeCount: (messageId: string) => Promise<number>;
   toolsets: ToolsetResponse[];
+  toolsetTypes: AppToolsetConfig[];
+  scopeEnabledMap: Map<string, boolean>;
   isLoadingToolsets: boolean;
   enabledTools: Record<string, string[]>;
   toggleTool: (toolsetId: string, toolName: string) => void;
@@ -87,9 +87,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const loadConversation = useCallback(
     async (id: string) => {
       setIsLoadingConversation(true);
+      const conversation = await persistence.loadConversation(id);
       const messages = await persistence.loadMessages(id);
       chat.setMessages(messages);
       setCurrentConversationId(id);
+      setConversationEnabledTools(conversation?.enabledTools);
       setIsLoadingConversation(false);
     },
     [persistence, chat]
@@ -123,7 +125,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     if (prevStreamingState && !chat.isStreaming && currentConversationId) {
       const lastMessage = chat.messages[chat.messages.length - 1];
       if (lastMessage?.role === 'assistant') {
-        persistence.saveMessage(currentConversationId, lastMessage, chat.selectedModel);
+        persistence.saveMessage(
+          currentConversationId,
+          lastMessage,
+          chat.selectedModel,
+          toolSelection.enabledTools
+        );
       }
     }
     setPrevStreamingState(chat.isStreaming);
@@ -134,6 +141,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     currentConversationId,
     persistence,
     prevStreamingState,
+    toolSelection.enabledTools,
   ]);
 
   const handleSendMessage = useCallback(
@@ -145,18 +153,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         try {
           if (!currentConversationId && prompt.trim()) {
             const title = persistence.generateConversationTitle(prompt);
-            const newId = await persistence.createConversation(title);
+            const newId = await persistence.createConversation(title, toolSelection.enabledTools);
             setCurrentConversationId(newId);
+            setConversationEnabledTools(toolSelection.enabledTools);
             userMessageId = await persistence.saveMessage(
               newId,
               { role: 'user', content: prompt },
-              chat.selectedModel
+              chat.selectedModel,
+              toolSelection.enabledTools
             );
           } else if (currentConversationId) {
             userMessageId = await persistence.saveMessage(
               currentConversationId,
               { role: 'user', content: prompt },
-              chat.selectedModel
+              chat.selectedModel,
+              toolSelection.enabledTools
             );
           }
         } catch (error) {
@@ -190,11 +201,24 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [chat, currentConversationId, persistence, userId, toolSelection, toolsetsHook.toolsets]
   );
 
+  const handleRetryMessage = useCallback(
+    async (messageIndex: number) => {
+      const tools = toolSelection.getEnabledToolDefinitions();
+      await chat.retryMessage(messageIndex, tools, toolsetsHook.toolsets);
+    },
+    [chat, toolSelection, toolsetsHook.toolsets]
+  );
+
+  const handleRegenerateLastMessage = useCallback(async () => {
+    const tools = toolSelection.getEnabledToolDefinitions();
+    await chat.regenerateLastMessage(tools, toolsetsHook.toolsets);
+  }, [chat, toolSelection, toolsetsHook.toolsets]);
+
   const startNewConversation = useCallback(() => {
     chat.clearMessages();
     setCurrentConversationId(null);
-    setConversationEnabledTools(undefined);
-  }, [chat]);
+    setConversationEnabledTools(toolSelection.enabledTools);
+  }, [chat, toolSelection.enabledTools]);
 
   const editMessage = useCallback(
     async (messageId: string, newContent: string) => {
@@ -239,6 +263,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const value: ChatContextValue = {
     ...chat,
     sendMessage: handleSendMessage,
+    retryMessage: handleRetryMessage,
+    regenerateLastMessage: handleRegenerateLastMessage,
     currentConversationId,
     loadConversation,
     startNewConversation,
@@ -249,6 +275,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     deleteMessage,
     getMessageCascadeCount,
     toolsets: toolsetsHook.toolsets,
+    toolsetTypes: toolsetsHook.toolsetTypes,
+    scopeEnabledMap: toolsetsHook.scopeEnabledMap,
     isLoadingToolsets: toolsetsHook.isLoading,
     enabledTools: toolSelection.enabledTools,
     toggleTool: toolSelection.toggleTool,

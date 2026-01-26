@@ -115,8 +115,7 @@ export class ChatPage {
   }
 
   async selectModel(modelName: string): Promise<void> {
-    await this.page.locator(this.selectors.modelSelector).click();
-    await this.page.getByRole('option', { name: modelName }).click();
+    await this.page.locator(this.selectors.modelSelector).fill(modelName);
   }
 
   async waitForModelsLoaded(): Promise<void> {
@@ -634,5 +633,78 @@ export class ChatPage {
         `${this.selectors.toolCall(id)}[data-teststate="completed"], ${this.selectors.toolCall(id)}[data-teststate="error"]`
       )
       .waitFor({ timeout: 120000 });
+  }
+
+  async selectModelQwen(): Promise<void> {
+    const models = await this.page.locator('#model-suggestions option').allTextContents();
+    const qwenModel = models.find(m => /[Qq]wen/.test(m));
+    if (qwenModel) {
+      await this.page.locator(this.selectors.modelSelector).fill(qwenModel);
+    }
+  }
+
+  async waitForAgenticResponseComplete(timeout = 120000): Promise<void> {
+    await this.page.waitForFunction(
+      () => {
+        const messages = document.querySelectorAll('[data-testid^="message-"]');
+        const lastMessage = messages[messages.length - 1];
+        if (!lastMessage) return false;
+        const role = lastMessage.getAttribute('data-role');
+        const streaming = lastMessage.getAttribute('data-streaming');
+        return role === 'assistant' && streaming === 'false';
+      },
+      { timeout }
+    );
+  }
+
+  async expandToolCall(): Promise<void> {
+    const toolCallToggle = this.page.locator('[data-testid^="tool-call-toggle-"]').first();
+    const isExpanded = (await toolCallToggle.getAttribute('aria-expanded')) === 'true';
+    if (!isExpanded) {
+      await toolCallToggle.click();
+      await this.page.waitForTimeout(300);
+    }
+  }
+
+  async getToolCallArguments(): Promise<string> {
+    await this.expandToolCall();
+    const argsElement = this.page.locator('[data-testid^="tool-call-"]').first();
+    const text = await argsElement.textContent();
+    return text || '';
+  }
+
+  async getLastAssistantMessage(): Promise<string> {
+    const messages = this.page.locator('[data-testid^="message-"][data-role="assistant"]');
+    const count = await messages.count();
+    if (count === 0) return '';
+    const lastMessage = messages.nth(count - 1);
+    const text = await lastMessage.textContent();
+    return text || '';
+  }
+
+  async getToolsetUnavailableReason(toolsetId: string): Promise<string | null> {
+    await this.openToolsetsPopover();
+    const toolsetRow = this.page.locator(this.selectors.toolsetRow(toolsetId));
+    const isAvailable = (await toolsetRow.getAttribute('data-available')) === 'true';
+    if (isAvailable) {
+      await this.closeToolsetsPopover();
+      return null;
+    }
+    await toolsetRow.hover();
+    await this.page.waitForTimeout(300);
+    const tooltip = this.page.locator('[role="tooltip"]');
+    const isVisible = await tooltip.isVisible();
+    if (!isVisible) {
+      await this.closeToolsetsPopover();
+      return null;
+    }
+    const reason = await tooltip.textContent();
+    await this.closeToolsetsPopover();
+    return reason;
+  }
+
+  async refreshToolsets(): Promise<void> {
+    await this.openToolsetsPopover();
+    await this.closeToolsetsPopover();
   }
 }

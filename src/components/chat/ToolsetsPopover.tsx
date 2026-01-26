@@ -5,12 +5,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import type { components } from '@bodhiapp/bodhi-js-react/api';
-
-type ToolsetResponse = components['schemas']['ToolsetResponse'];
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import type { ToolsetResponse } from '@bodhiapp/bodhi-js-react/api';
+import { getUnavailableReason, isToolsetAvailable } from '@/hooks/useToolsets';
 
 interface ToolsetsPopoverProps {
   toolsets: ToolsetResponse[];
+  scopeEnabledMap: Map<string, boolean>;
   isLoading: boolean;
   enabledTools: Record<string, string[]>;
   toggleTool: (toolsetId: string, toolName: string) => void;
@@ -21,6 +22,7 @@ interface ToolsetsPopoverProps {
 
 export function ToolsetsPopover({
   toolsets,
+  scopeEnabledMap,
   isLoading,
   enabledTools,
   toggleTool,
@@ -77,95 +79,115 @@ export function ToolsetsPopover({
         data-testid="toolsets-popover-content"
         data-teststate={isLoading ? 'loading' : 'ready'}
       >
-        <div className="space-y-4">
-          <h4 className="font-medium text-sm">Available Tools</h4>
+        <TooltipProvider>
+          <div className="space-y-4">
+            <h4 className="font-medium text-sm">Available Tools</h4>
 
-          {isLoading ? (
-            <div className="text-sm text-muted-foreground">Loading...</div>
-          ) : toolsets.length === 0 ? (
-            <div className="text-sm text-muted-foreground">No toolsets available</div>
-          ) : (
-            <div className="space-y-2">
-              {toolsets.map(toolset => {
-                const isExpanded = expandedToolsets.has(toolset.id);
-                const state = getToolsetCheckboxState(toolset.id);
-                const enabledToolsCount = enabledTools[toolset.id]?.length || 0;
+            {isLoading ? (
+              <div className="text-sm text-muted-foreground">Loading...</div>
+            ) : toolsets.length === 0 ? (
+              <div className="text-sm text-muted-foreground">No toolsets available</div>
+            ) : (
+              <div className="space-y-2">
+                {toolsets.map(toolset => {
+                  const isExpanded = expandedToolsets.has(toolset.id);
+                  const state = getToolsetCheckboxState(toolset.id);
+                  const enabledToolsCount = enabledTools[toolset.id]?.length || 0;
+                  const available = isToolsetAvailable(toolset, scopeEnabledMap);
+                  const unavailableReason = getUnavailableReason(toolset, scopeEnabledMap);
 
-                return (
-                  <Collapsible
-                    key={toolset.id}
-                    open={isExpanded}
-                    onOpenChange={() => toggleExpanded(toolset.id)}
-                  >
-                    <div
-                      className="flex items-center gap-2 rounded-md border p-2"
-                      data-testid={`toolset-row-${toolset.id}`}
+                  const content = (
+                    <Collapsible
+                      key={toolset.id}
+                      open={isExpanded}
+                      onOpenChange={() => !unavailableReason && toggleExpanded(toolset.id)}
                     >
-                      <Checkbox
-                        checked={
-                          state === 'checked'
-                            ? true
-                            : state === 'indeterminate'
-                              ? 'indeterminate'
-                              : false
-                        }
-                        onCheckedChange={() => toggleToolset(toolset.id)}
-                        data-testid={`toolset-checkbox-${toolset.id}`}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium">{toolset.name}</div>
-                      </div>
-                      <Badge variant="outline" className="shrink-0">
-                        {enabledToolsCount}/{toolset.tools.length}
-                      </Badge>
-                      <CollapsibleTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="size-6 p-0"
-                          data-testid={`toolset-expand-${toolset.id}`}
-                        >
-                          {isExpanded ? (
-                            <ChevronDown className="size-4" />
-                          ) : (
-                            <ChevronRight className="size-4" />
-                          )}
-                        </Button>
-                      </CollapsibleTrigger>
-                    </div>
-
-                    <CollapsibleContent className="mt-2 ml-8 space-y-2">
-                      {toolset.tools.map(tool => {
-                        const toolName = tool.function.name;
-                        const isEnabled = enabledTools[toolset.id]?.includes(toolName) || false;
-
-                        return (
-                          <div
-                            key={toolName}
-                            className="flex items-start gap-2 rounded-md border p-2"
+                      <div
+                        className={`flex items-center gap-2 rounded-md border p-2 ${
+                          unavailableReason ? 'opacity-50 pointer-events-none' : ''
+                        }`}
+                        data-testid={`toolset-row-${toolset.id}`}
+                        data-available={available}
+                      >
+                        <Checkbox
+                          checked={
+                            state === 'checked'
+                              ? true
+                              : state === 'indeterminate'
+                                ? 'indeterminate'
+                                : false
+                          }
+                          onCheckedChange={() => toggleToolset(toolset.id)}
+                          data-testid={`toolset-checkbox-${toolset.id}`}
+                          disabled={!available}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium">{toolset.name}</div>
+                        </div>
+                        <Badge variant="outline" className="shrink-0">
+                          {enabledToolsCount}/{toolset.tools.length}
+                        </Badge>
+                        <CollapsibleTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="size-6 p-0"
+                            data-testid={`toolset-expand-${toolset.id}`}
+                            disabled={!available}
                           >
-                            <Checkbox
-                              checked={isEnabled}
-                              onCheckedChange={() => toggleTool(toolset.id, toolName)}
-                              data-testid={`tool-checkbox-${toolset.id}-${toolName}`}
-                              className="mt-0.5"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="text-sm font-medium">{toolName}</div>
-                              <div className="text-xs text-muted-foreground">
-                                {truncateDescription(tool.function.description)}
+                            {isExpanded ? (
+                              <ChevronDown className="size-4" />
+                            ) : (
+                              <ChevronRight className="size-4" />
+                            )}
+                          </Button>
+                        </CollapsibleTrigger>
+                      </div>
+
+                      <CollapsibleContent className="mt-2 ml-8 space-y-2">
+                        {toolset.tools.map(tool => {
+                          const toolName = tool.function.name;
+                          const isEnabled = enabledTools[toolset.id]?.includes(toolName) || false;
+
+                          return (
+                            <div
+                              key={toolName}
+                              className="flex items-start gap-2 rounded-md border p-2"
+                            >
+                              <Checkbox
+                                checked={isEnabled}
+                                onCheckedChange={() => toggleTool(toolset.id, toolName)}
+                                data-testid={`tool-checkbox-${toolset.id}-${toolName}`}
+                                className="mt-0.5"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="text-sm font-medium">{toolName}</div>
+                                <div className="text-xs text-muted-foreground">
+                                  {truncateDescription(tool.function.description)}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        );
-                      })}
-                    </CollapsibleContent>
-                  </Collapsible>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                          );
+                        })}
+                      </CollapsibleContent>
+                    </Collapsible>
+                  );
+
+                  return unavailableReason ? (
+                    <Tooltip key={toolset.id}>
+                      <TooltipTrigger asChild>{content}</TooltipTrigger>
+                      <TooltipContent>
+                        <p>{unavailableReason}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    content
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </TooltipProvider>
       </PopoverContent>
     </Popover>
   );

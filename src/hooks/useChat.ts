@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useBodhi } from '@bodhiapp/bodhi-js-react';
+import { useBodhi, isApiResultSuccess, type ApiResponseResult } from '@bodhiapp/bodhi-js-react';
+import type { ToolsetExecutionResponse, ToolsetResponse } from '@bodhiapp/bodhi-js-react/api';
 import { useSettingsContext } from './useSettingsContext';
-import type { ToolCall, ToolDefinition, ToolsetResponse } from '@/types/tools';
+import type { ToolCall, ToolDefinition } from '@/types/tools';
 import { DEFAULT_TOOL_TIMEOUT_MS } from '@/types/tools';
 import { parseToolName } from './useToolsetSelection';
 import { toast } from 'sonner';
@@ -22,18 +23,27 @@ export interface ChatMessage {
   };
 }
 
+const SELECTED_MODEL_KEY = 'bodhi-chat-selected-model';
+
 export function useChat() {
   const { client, isAuthenticated, isReady } = useBodhi();
   const { settings } = useSettingsContext();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [selectedModel, setSelectedModel] = useState('');
+  const [selectedModel, setSelectedModelState] = useState(() => {
+    return localStorage.getItem(SELECTED_MODEL_KEY) || '';
+  });
   const [error, setError] = useState<string | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isLoadingModelsRef = useRef(false);
   const hasAttemptedLoadRef = useRef(false);
+
+  const setSelectedModel = useCallback((model: string) => {
+    localStorage.setItem(SELECTED_MODEL_KEY, model);
+    setSelectedModelState(model);
+  }, []);
 
   const loadModels = useCallback(async () => {
     if (isLoadingModelsRef.current) return;
@@ -59,9 +69,13 @@ export function useChat() {
       }
 
       setModels(modelIds);
-      setSelectedModel(current => {
-        if (modelIds.length > 0 && !current) {
-          return modelIds[0];
+      setSelectedModelState(current => {
+        if (modelIds.length > 0) {
+          if (!current || !modelIds.includes(current)) {
+            const firstModel = modelIds[0];
+            localStorage.setItem(SELECTED_MODEL_KEY, firstModel);
+            return firstModel;
+          }
         }
         return current;
       });
@@ -87,7 +101,7 @@ export function useChat() {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
       setMessages([]);
-      setSelectedModel('');
+      setSelectedModelState('');
       setModels([]);
       setError(null);
       hasAttemptedLoadRef.current = false;
@@ -151,11 +165,8 @@ export function useChat() {
             stream: true,
             temperature: settings.generation.temperature,
             top_p: settings.generation.top_p,
-            top_k: settings.generation.top_k,
-            min_p: settings.generation.min_p,
             max_tokens:
               settings.generation.max_tokens === -1 ? undefined : settings.generation.max_tokens,
-            repeat_penalty: settings.generation.repeat_penalty,
             presence_penalty: settings.generation.presence_penalty,
             frequency_penalty: settings.generation.frequency_penalty,
             ...(tools && tools.length > 0 && { tools }),
@@ -169,7 +180,7 @@ export function useChat() {
             const choice = chunk.choices?.[0];
             const content = choice?.delta?.content || '';
             const reasoningContent = choice?.delta?.reasoning_content || '';
-            finishReason = choice?.finish_reason;
+            finishReason = choice?.finish_reason ?? undefined;
 
             const toolCallDeltas = choice?.delta?.tool_calls;
             if (toolCallDeltas) {
@@ -283,30 +294,49 @@ export function useChat() {
                   )
                 );
 
-                const executionPromise = client.sendApiRequest(
+                const executionPromise = client.sendApiRequest<
+                  { params: Record<string, unknown> },
+                  ToolsetExecutionResponse
+                >(
                   'POST',
                   `/bodhi/v1/toolsets/${toolset.id}/execute/${method}`,
-                  args,
+                  { params: args },
                   undefined,
                   true
                 );
 
-                const result = await Promise.race([executionPromise, timeoutPromise]);
+                const result = (await Promise.race([executionPromise, timeoutPromise])) as
+                  | ApiResponseResult<ToolsetExecutionResponse>
+                  | Error;
+
+                if (result instanceof Error) {
+                  return {
+                    role: 'tool' as const,
+                    tool_call_id: toolCall.id,
+                    content: JSON.stringify({ error: result.message }),
+                  };
+                }
 
                 if ('error' in result) {
                   return {
                     role: 'tool' as const,
                     tool_call_id: toolCall.id,
-                    content: JSON.stringify({
-                      error: (result as { error: unknown }).error,
-                    }),
+                    content: JSON.stringify({ error: result.error }),
+                  };
+                }
+
+                if (isApiResultSuccess<ToolsetExecutionResponse>(result)) {
+                  return {
+                    role: 'tool' as const,
+                    tool_call_id: toolCall.id,
+                    content: JSON.stringify(result.body.result ?? result.body),
                   };
                 }
 
                 return {
                   role: 'tool' as const,
                   tool_call_id: toolCall.id,
-                  content: JSON.stringify((result as { response?: unknown }).response || result),
+                  content: JSON.stringify({ error: 'Unknown error' }),
                 };
               } catch (err) {
                 return {
@@ -321,7 +351,6 @@ export function useChat() {
           );
 
           setMessages(prev => [...prev, ...toolResultMessages]);
-          currentMessages = [...currentMessages, currentMessages[currentMessages.length - 1]];
           const lastAssistantMsg = currentMessages[currentMessages.length - 1];
           lastAssistantMsg.extra = {
             ...lastAssistantMsg.extra,
@@ -374,12 +403,12 @@ export function useChat() {
   );
 
   const retryMessage = useCallback(
-    async (messageIndex: number) => {
+    async (messageIndex: number, tools?: ToolDefinition[], toolsets?: ToolsetResponse[]) => {
       const userMessageIndex = messageIndex - 1;
       if (userMessageIndex < 0 || messages[userMessageIndex]?.role !== 'user') return;
 
       setMessages(prev => prev.slice(0, -1));
-      await sendMessage(messages[userMessageIndex].content);
+      await sendMessage(messages[userMessageIndex].content, tools, toolsets);
     },
     [messages, sendMessage]
   );
@@ -393,7 +422,7 @@ export function useChat() {
     setError(null);
   };
 
-  const regenerateLastMessage = async () => {
+  const regenerateLastMessage = async (tools?: ToolDefinition[], toolsets?: ToolsetResponse[]) => {
     if (messages.length < 2) return;
 
     const lastUserMessageIndex = messages.length - 2;
@@ -402,7 +431,7 @@ export function useChat() {
     if (lastUserMessage.role !== 'user') return;
 
     setMessages(prev => prev.slice(0, -1));
-    await sendMessage(lastUserMessage.content);
+    await sendMessage(lastUserMessage.content, tools, toolsets);
   };
 
   return {

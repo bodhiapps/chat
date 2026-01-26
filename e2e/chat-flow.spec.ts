@@ -132,7 +132,8 @@ test.describe('Core Chat Flow - Direct Mode', () => {
     await test.step('Search conversations', async () => {
       await chatPage.clickNewConversation();
 
-      const searchTestMessage = 'What fruit is yellow, and is the national fruit of India? /nothink';
+      const searchTestMessage =
+        'What fruit is yellow, and is the national fruit of India? /nothink';
       await chatPage.sendMessage(searchTestMessage);
       await chatPage.verifyLastUserMessage(searchTestMessage);
 
